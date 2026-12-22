@@ -232,6 +232,13 @@ struct Doc {
     text: String,
 }
 
+/// Одноразовый режим скриншота: env `MDVIEWER_SHOT=path` → по готовности кадра
+/// сохранить отрендеренный кадр (сырые RGBA + файл .size) и закрыть окно.
+struct ShotState {
+    path: PathBuf,
+    frame: u32,
+}
+
 struct App {
     state: State,
     doc: Option<Doc>,
@@ -245,6 +252,7 @@ struct App {
     last_save: Instant,
     /// Окно в фокусе: пока нет — не реквестируем фоновую пере-отрисовку.
     had_focus: bool,
+    shot: Option<ShotState>,
 }
 
 impl App {
@@ -265,6 +273,10 @@ impl App {
             error: None,
             last_save: Instant::now(),
             had_focus: true,
+            shot: std::env::var_os("MDVIEWER_SHOT").map(|p| ShotState {
+                path: PathBuf::from(p),
+                frame: 0,
+            }),
         };
 
         // Файл из аргумента командной строки: `mdviewer file.md`.
@@ -492,6 +504,35 @@ impl App {
             self.save_now(ctx);
         }
     }
+
+    /// Одноразово запросить скриншот кадра (режим MDVIEWER_SHOT) и закрыть окно.
+    fn maybe_request_shot(&mut self, ctx: &egui::Context) {
+        let Some(shot) = &mut self.shot else { return };
+        shot.frame += 1;
+        if shot.frame < 6 {
+            ctx.request_repaint();
+            return;
+        }
+        let path = shot.path.clone();
+        let ctx_for_cmd = ctx.clone();
+        let ctx2 = ctx.clone();
+        ctx2.request_screenshot(move |img: Arc<egui::ColorImage>| {
+            save_shot(&path, &img);
+            ctx_for_cmd.send_viewport_cmd(egui::ViewportCommand::Close);
+        });
+        self.shot = None;
+    }
+}
+
+/// Сохранить кадр как сырые RGBA + файл `<path>.size` («WxH»).
+fn save_shot(path: &Path, img: &egui::ColorImage) {
+    let [w, h] = img.size();
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for c in img.pixels() {
+        rgba.extend_from_slice(&[c.r(), c.g(), c.b(), c.a()]);
+    }
+    let _ = std::fs::write(path, rgba);
+    let _ = std::fs::write(path.with_extension("size"), format!("{w}x{h}"));
 }
 
 impl Drop for App {
@@ -505,6 +546,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.handle_focus_events(&ctx);
         self.poll_open_dialog();
+        self.maybe_request_shot(&ctx);
 
         // Drag & drop .md на окно.
         let dropped: Vec<PathBuf> =
@@ -639,6 +681,43 @@ mod tests {
         0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92, 0xef, 0x00, 0x00, 0x00,
         0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
     ];
+
+    /// Планка с путём обязана порождать текст в верхней панели (регрессия «пустой плашки»).
+    #[test]
+    fn file_bar_emits_text_shape() {
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
+            ..Default::default()
+        };
+        let mut full = ctx.run_ui(raw, |ui| {
+            egui::Panel::top("filebar").show(ui, |ui| {
+                ui.add_space(2.0);
+                let name = "C:\\temp\\sample.md";
+                egui::Frame::NONE
+                    .fill(ui.visuals().faint_bg_color)
+                    .show(ui, |ui| {
+                        ui.set_min_height(22.0);
+                        ui.horizontal(|ui| {
+                            ui.add(egui::Label::new(egui::RichText::new(name).strong()).truncate());
+                        });
+                    });
+                ui.add_space(2.0);
+            });
+        });
+        // Ищем текст с путём среди отрисованных фигур верхней области.
+        let mut found = false;
+        for clipped in &full.shapes {
+            if let egui::epaint::Shape::Text(t) = &clipped.shape {
+                if t.galley.job.text.contains("sample.md") {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        full.textures_delta.clear();
+        assert!(found, "плашка не породила текстовой фигуры с путём");
+    }
 
     /// Сквозная проверка: `file://` URI реально грузится egui (bytes loader + декод PNG).
     #[test]

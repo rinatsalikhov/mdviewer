@@ -1,7 +1,7 @@
 name: build
 
-# Собирает mdviewer.exe на GitHub Actions (бесплатный тариф).
-# Артефакт mdviewer-windows появляется на странице Actions и хранится 90 дней.
+# Каждый push (и ручной запуск) собирает mdviewer.exe и кладёт как артефакт.
+# По тэгу v* — тот же exe публикуется в GitHub Release (стабильная ссылка для скачивания).
 
 on:
   push:
@@ -10,12 +10,22 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write   # чтобы action-gh-release мог создать Release
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --release
-        working-directory: .
+
+      # Артефакт на каждом билде (90 дней хранения)
       - uses: actions/upload-artifact@v4
         with:
           name: mdviewer-windows
           path: target/release/mdviewer.exe
+
+      # Выпуск по тегу: git tag v0.1.0 && git push origin v0.1.0
+      - name: Publish Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/mdviewer.exe
