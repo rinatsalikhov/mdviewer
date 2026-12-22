@@ -1,0 +1,37 @@
+[package]
+name = "mdviewer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "Лёгкий просмотрщик Markdown («примерно как GitHub»)"
+license = "MIT"
+
+[dependencies]
+# Рендерер — glow (OpenGL), а не wgpu: на Windows+DX12 у wgpu есть артефакт
+# «первый кадр после простоя» (промаргивание области при возврате фокуса/движении мыши),
+# а glow для такого простого GUI стабильнее и даёт меньший бинарь.
+eframe = { version = "0.38", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "glow",
+    "links",
+    "system_fonts",
+    "wayland",
+    "web_screen_reader",
+    "x11",
+] }
+egui_markdown = { version = "0.2.1", features = ["images", "syntax_highlighting"] }
+egui_extras = "0.38"
+pulldown-cmark = "0.13"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+# Скорость запуска и размер бинарника важнее скорости сборки.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
