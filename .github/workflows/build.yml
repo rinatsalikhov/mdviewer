@@ -1,0 +1,46 @@
+name: build
+
+# Каждый push (и ручной запуск) собирает mdviewer.exe (portable) и установщик
+# MD-Viewer-Setup.exe (Inno), кладёт их в артефакты.
+# По тэгу v* — оба файла публикуются в GitHub Release (стабильные ссылки для скачивания).
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # чтобы action-gh-release мог создать Release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+
+      # Установщик: ISCC (Inno Setup 6) предустановлен на windows-latest,
+      # компилируем installer/Setup.iss напрямую
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          & $iscc "installer/Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      # Артефакты на каждом билде (90 дней хранения)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdviewer-windows
+          path: |
+            target/release/mdviewer.exe
+            installer-out/*.exe
+
+      # Выпуск по тегу: git tag v0.1.1 && git push origin v0.1.1
+      - name: Publish Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            target/release/mdviewer.exe
+            installer-out/*.exe

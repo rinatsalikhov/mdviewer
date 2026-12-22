@@ -22,7 +22,9 @@ eframe = { version = "0.38", default-features = false, features = [
     "x11",
 ] }
 egui_markdown = { version = "0.2.1", features = ["images", "syntax_highlighting"] }
-egui_extras = "0.38"
+# У egui_markdown фича `images` включает egui_extras {image,http}, но НЕ `file` —
+# без него локальные файлы (`file://`) не загружаются.
+egui_extras = { version = "0.38", features = ["file"] }
 pulldown-cmark = "0.13"
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
