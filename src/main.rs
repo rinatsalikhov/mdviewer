@@ -24,6 +24,18 @@ use serde::{Deserialize, Serialize};
 const MAX_RECENT: usize = 100;
 const SAVE_EVERY: Duration = Duration::from_millis(1000);
 
+/// Логотип (иконка окна и картинка в About) — сгенерирован заранее как сырые RGBA (128×128).
+const LOGO_RGBA: &[u8] = include_bytes!("../assets/logo_128.rgba");
+const LOGO_SIZE: u32 = 128;
+
+fn logo_icon() -> egui::IconData {
+    egui::IconData {
+        rgba: LOGO_RGBA.to_vec(),
+        width: LOGO_SIZE,
+        height: LOGO_SIZE,
+    }
+}
+
 // ------------------------------------------------------------------------------------------------
 // Персистентное состояние
 // ------------------------------------------------------------------------------------------------
@@ -98,7 +110,8 @@ fn save_state(state: &State) {
 fn initial_viewport(state: &State) -> egui::ViewportBuilder {
     let mut vb = egui::ViewportBuilder::default()
         .with_title("MD Viewer")
-        .with_min_inner_size([320.0, 200.0]);
+        .with_min_inner_size([320.0, 200.0])
+        .with_icon(Arc::new(logo_icon()));
     if let Some(g) = state.window {
         if g.maximized {
             vb = vb.with_maximized(true);
@@ -146,11 +159,19 @@ fn absolutize_images(md: &str, base: Option<&Path>) -> String {
                 }
             };
 
-            let abs = resolve_src(dest_url.as_ref(), base).replace('\\', "/");
-            let token = if abs.contains(' ') || abs.contains(')') {
-                format!("![{}](<{}>)", alt, abs)
+            let raw = dest_url.as_ref();
+            let uri = resolve_src(raw, base).replace('\\', "/");
+            // Локальные пути отдаём egui как `file:///...` — egui_extras умеет
+            // грузить только `file://` URI, голый путь `C:/...` не распознаёт ни один лоадер.
+            let uri = if raw.contains("://") || raw.starts_with("data:") || raw.starts_with("file:") {
+                uri
             } else {
-                format!("![{}]({})", alt, abs)
+                format!("file:///{uri}")
+            };
+            let token = if uri.contains(' ') || uri.contains(')') {
+                format!("![{}](<{}>)", alt, uri)
+            } else {
+                format!("![{}]({})", alt, uri)
             };
             out.push_str(&token);
             cursor = end;
@@ -397,6 +418,21 @@ impl App {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    // Логотип по центру.
+                    let color_image = egui::ColorImage::from_rgba_unmultiplied(
+                        [LOGO_SIZE as usize, LOGO_SIZE as usize],
+                        LOGO_RGBA,
+                    );
+                    let tex = ctx.load_texture(
+                        "mdviewer-logo",
+                        color_image,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    let sized = egui::load::SizedTexture::from_handle(&tex);
+                    ui.vertical_centered(|ui| {
+                        ui.add(egui::Image::from_texture(sized).fit_to_exact_size(egui::vec2(96.0, 96.0)));
+                    });
+                    ui.add_space(8.0);
                     ui.heading("MD Viewer");
                     ui.label(concat!("Версия ", env!("CARGO_PKG_VERSION")));
                     ui.add_space(6.0);
@@ -582,7 +618,8 @@ mod tests {
         let md = "Привет\n\n![котик](pic.png)\n\nи <img src=\"raw.png\"> ок\n\n[link](pic.png)";
         let out = absolutize_images(md, Some(&dir));
         let abs = dir.join("pic.png").to_string_lossy().replace('\\', "/");
-        assert!(out.contains(&format!("![котик]({})", abs)), "got: {out}");
+        // Локальная картинка становится `file:///` URI — иначе egui её не загрузит.
+        assert!(out.contains(&format!("![котик](file:///{})", abs)), "got: {out}");
         // внешние пути не трогаем
         let md2 = "![a](https://x/y.png) и ![b](data:image/png;base64,aaa)";
         assert_eq!(absolutize_images(md2, Some(&dir)), md2);
@@ -592,5 +629,45 @@ mod tests {
     fn images_without_base_unchanged() {
         let md = "![x](pic.png)";
         assert_eq!(absolutize_images(md, None), md);
+    }
+
+    /// Реальный 1×1 красный PNG.
+    const TEST_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8,
+        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92, 0xef, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    /// Сквозная проверка: `file://` URI реально грузится egui (bytes loader + декод PNG).
+    #[test]
+    fn local_image_loads_via_file_uri() {
+        use eframe::egui::load::TexturePoll;
+        let ctx = eframe::egui::Context::default();
+        egui_extras::install_image_loaders(&ctx);
+        let dir = std::env::temp_dir().join("mdviewer-test-dir-load");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("pic.png");
+        std::fs::write(&png, TEST_PNG).unwrap();
+        let uri = format!("file:///{}", png.to_string_lossy().replace('\\', "/"));
+        // FileLoader читает файл в фоновом потоке: первый вызов — Pending,
+        // ждём и пере-спрашиваем до Ready.
+        let query = |ctx: &eframe::egui::Context| {
+            eframe::egui::Image::new(uri.as_str()).load_for_size(ctx, eframe::egui::vec2(100.0, 100.0))
+        };
+        let mut settled = false;
+        for _ in 0..200 {
+            match query(&ctx) {
+                Ok(TexturePoll::Ready { .. }) => {
+                    settled = true;
+                    break;
+                }
+                Ok(TexturePoll::Pending { .. }) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                Err(e) => panic!("ошибка загрузки ({uri}): {e:?}"),
+            }
+        }
+        assert!(settled, "картинка так и не загрузилась: {uri}");
     }
 }

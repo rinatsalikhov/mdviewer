@@ -1,0 +1,21 @@
+name: build
+
+# Собирает mdviewer.exe на GitHub Actions (бесплатный тариф).
+# Артефакт mdviewer-windows появляется на странице Actions и хранится 90 дней.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+        working-directory: .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdviewer-windows
+          path: target/release/mdviewer.exe
