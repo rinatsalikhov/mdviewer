@@ -6,7 +6,7 @@
 
 ## Скачать готовый exe
 
-⬇ **<a href="https://github.com/<OWNER>/<REPO>/releases/latest">MD Viewer — последняя сборка (Windows)</a>**
+⬇ **<a href="https://github.com/rinatsalikhov/mdviewer/releases/latest">MD Viewer — последняя сборка (Windows)</a>**
 
 > Экзешник собирается пайплайном GitHub Actions на `windows-latest` и публикуется в Release по тэгу `v*`:
 >
@@ -14,7 +14,7 @@
 > git tag v0.1.0 && git push origin v0.1.0
 > ```
 >
-> Артефакты с каждого билда (без тэга) лежат на [странице Actions](https://github.com/<OWNER>/<REPO>/actions/workflows/build.yml).
+> Артефакты с каждого билда (без тэга) лежат на [странице Actions](https://github.com/rinatsalikhov/mdviewer/actions/workflows/build.yml).
 
 ## Скриншот
 
