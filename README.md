@@ -2,7 +2,7 @@
 
 English | [Русский](readme.ru.md)
 
-A very small and fast Markdown viewer for Windows. **The exe is ~11.7 MB** (GitHub Actions build), starts instantly, renders "close to GitHub".
+A very small and fast Markdown viewer for Windows. **The exe is ~12 MB** (GitHub Actions build, 12.3 MB), starts instantly, renders "close to GitHub".
 
 Written in Rust (egui/eframe, OpenGL renderer) — no Electron, no browser.
 
@@ -43,7 +43,7 @@ mdviewer.exe C:\path\file.md     # open a file right away
 
 State (window size/position, scroll positions) is stored in `mdviewer.toml` next to the exe.
 
-*About the size:* 11.7 MB is the GitHub (MSVC) build; a local build with the self-contained MinGW toolchain in `.toolchain/` gives ~13.7 MB. The toolchain itself and the registry (`.cargo-home/`) are not committed to git (`.gitignore`).
+*About the size:* 12.3 MB is the GitHub (MSVC) build; a local build with the self-contained MinGW toolchain in `.toolchain/` gives ~13 MB. The toolchain itself and the registry (`.cargo-home/`) are not committed to git (`.gitignore`).
 
 ## Building
 
