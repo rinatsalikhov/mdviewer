@@ -32,7 +32,7 @@ Written in Rust (egui/eframe, OpenGL renderer) — no Electron, no browser.
 - remembers window size and position;
 - remembers the scroll position for the last **100** files;
 - Markdown "close to GitHub": headings, lists, quotes, GFM tables, task lists, **code highlighting**, images, local `.md` links;
-- drag-and-drop files, `Ctrl+O`, launch with a file (`mdviewer.exe file.md`).
+- drag-and-drop files, `Ctrl+O`, launch with a file (`mdviewer.exe file.md`), press `Esc` to quit.
 
 ## Usage
 

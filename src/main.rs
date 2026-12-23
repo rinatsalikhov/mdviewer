@@ -562,6 +562,12 @@ impl eframe::App for App {
             self.spawn_open_dialog();
         }
 
+        // Escape — сохранить состояние и выйти.
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.save_now(&ctx);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+
         self.menu(ui);
         self.file_bar(ui);
         self.content(ui);
