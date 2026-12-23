@@ -6,7 +6,7 @@
 ; Папка остаётся записываемой, поэтому mdviewer.toml (состояние программы) пишется рядом с exe.
 
 #define AppName "MD Viewer"
-#define AppVersion "0.1.1"
+#define AppVersion "0.1.2"
 #define AppExeName "mdviewer.exe"
 
 ; installer/ находится в корне репозитория — пути строим от неё

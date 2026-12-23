@@ -16,7 +16,7 @@
 > Сборки делает пайплайн GitHub Actions на `windows-latest` (Rust MSVC). По тэгу `v*` оба файла публикуются в [Release](https://github.com/rinatsalikhov/mdviewer/releases/latest):
 >
 > ```bash
-> git tag v0.1.1 && git push origin v0.1.1
+> git tag v0.1.2 && git push origin v0.1.2
 > ```
 >
 > Установщик (Inno Setup) ставит программу в `%LOCALAPPDATA%\Programs\MD Viewer` без прав администратора, создаёт ярлыки в меню «Пуск»/на рабочем столе и поддерживает деинсталляцию. Portable-версия ничего не устанавливает: exe работает из любой папки, состояние пишет рядом с собой.

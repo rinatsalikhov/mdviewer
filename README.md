@@ -16,7 +16,7 @@ Written in Rust (egui/eframe, OpenGL renderer) — no Electron, no browser.
 > Builds are produced by the GitHub Actions pipeline on `windows-latest` (Rust MSVC). On a `v*` tag both files are published to the [latest Release](https://github.com/rinatsalikhov/mdviewer/releases/latest):
 >
 > ```bash
-> git tag v0.1.1 && git push origin v0.1.1
+> git tag v0.1.2 && git push origin v0.1.2
 > ```
 >
 > The installer (Inno Setup) installs the program into `%LOCALAPPDATA%\Programs\MD Viewer` without administrator rights, creates Start menu/desktop shortcuts and supports uninstallation. The portable version installs nothing: the exe runs from any folder and keeps its state next to itself.
